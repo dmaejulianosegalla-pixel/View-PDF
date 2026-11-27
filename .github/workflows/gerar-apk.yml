@@ -29,9 +29,10 @@ jobs:
         with:
           packages: ''
 
-      - name: Instalar Build-Tools e Platform-Tools manualmente
+      - name: Instalar Build-Tools e Expect
         run: |
           yes | sdkmanager "platform-tools" "build-tools;34.0.0"
+          sudo apt-get update && sudo apt-get install -y expect
 
       - name: Instalar Bubblewrap
         run: npm install -g @bubblewrap/cli
@@ -41,6 +42,10 @@ jobs:
           keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Gerar projeto Android e Compilar APK
+        env:
+          # Fornece as senhas via ambiente para o Bubblewrap não perguntar
+          BUBBLEWRAP_KEYSTORE_PASSWORD: android
+          BUBBLEWRAP_KEY_PASSWORD: android
         run: |
           OWNER=$(echo "${{ github.repository_owner }}" | tr '-' '_' | tr '[:upper:]' '[:lower:]')
           REPO=$(echo "${{ github.event.repository.name }}" | tr '-' '_' | tr '[:upper:]' '[:lower:]')
@@ -48,9 +53,6 @@ jobs:
           REAL_OWNER="${{ github.repository_owner }}"
           REAL_REPO="${{ github.event.repository.name }}"
           URL="https://${REAL_OWNER}.github.io/${REAL_REPO}/manifest.json"
-
-          echo "Gerando APK para: $URL"
-          echo "Package ID será: io.github.${OWNER}.${REPO}"
 
           cat <<EOF > twa-manifest.json
           {
@@ -76,13 +78,22 @@ jobs:
           }
           EOF
 
-          # A MÁGICA AQUI: Envia todas as respostas de uma vez (Não, Caminho do Java, Senha, Senha)
-          bubblewrap build --skipPwaValidation <<EOF
-          n
-          $JAVA_HOME
-          android
-          android
-          EOF
+          # Usa o 'expect' para responder às perguntas interativas com precisão
+          expect << 'EXPECT_SCRIPT'
+          set timeout 600
+          spawn bubblewrap build --skipPwaValidation
+          expect {
+              "Do you want Bubblewrap to install the JDK*" {
+                  send "n\r"
+                  exp_continue
+              }
+              "Path to your existing JDK 17:*" {
+                  send "$env(JAVA_HOME)\r"
+                  exp_continue
+              }
+              eof
+          }
+          EXPECT_SCRIPT
 
       - name: Fazer upload do APK
         uses: actions/upload-artifact@v4
