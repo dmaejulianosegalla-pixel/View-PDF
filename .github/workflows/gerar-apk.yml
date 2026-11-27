@@ -3,7 +3,7 @@ name: Gerar APK
 on:
   push:
     branches: [ "main" ]
-  workflow_dispatch: # Permite rodar manualmente no botão
+  workflow_dispatch:
 
 jobs:
   build-android:
@@ -27,11 +27,9 @@ jobs:
       - name: Configurar Android SDK
         uses: android-actions/setup-android@v4.0.4
         with:
-          # Não especificamos 'packages' para evitar o erro do pacote 'tools'
-          # A action v4.0.4 já instala o essencial (platform-tools, cmdline-tools)
           packages: ''
 
-      - name: Instalar Build-Tools e Platform-Tools manualmente (Garantia)
+      - name: Instalar Build-Tools e Platform-Tools manualmente
         run: |
           yes | sdkmanager "platform-tools" "build-tools;34.0.0"
 
@@ -44,11 +42,9 @@ jobs:
 
       - name: Gerar projeto Android e Compilar APK
         run: |
-          # Sanitiza o nome do usuário e repositório (troca hífens por underline)
           OWNER=$(echo "${{ github.repository_owner }}" | tr '-' '_' | tr '[:upper:]' '[:lower:]')
           REPO=$(echo "${{ github.event.repository.name }}" | tr '-' '_' | tr '[:upper:]' '[:lower:]')
           
-          # URL original (com hífens) para buscar os arquivos
           REAL_OWNER="${{ github.repository_owner }}"
           REAL_REPO="${{ github.event.repository.name }}"
           URL="https://${REAL_OWNER}.github.io/${REAL_REPO}/manifest.json"
@@ -56,7 +52,6 @@ jobs:
           echo "Gerando APK para: $URL"
           echo "Package ID será: io.github.${OWNER}.${REPO}"
 
-          # Cria o twa-manifest.json sem problemas de aspas
           cat <<EOF > twa-manifest.json
           {
             "packageId": "io.github.${OWNER}.${REPO}",
@@ -81,8 +76,8 @@ jobs:
           }
           EOF
 
-          # Compila o APK
-          bubblewrap build --skipPwaValidation
+          # A MÁGICA ESTÁ AQUI: O "echo n" responde "Não" para a pergunta do JDK
+          echo "n" | bubblewrap build --skipPwaValidation
 
       - name: Fazer upload do APK
         uses: actions/upload-artifact@v4
