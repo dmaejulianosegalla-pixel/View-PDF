@@ -1,0 +1,67 @@
+name: Gerar APK
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch: # Permite rodar manualmente clicando em um botão
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Configurar JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar Bubblewrap (Gerador de TWA)
+        run: npm install -g @bubblewrap/cli
+
+      - name: Gerar projeto Android e Compilar APK
+        run: |
+          # Pega automaticamente o seu usuário e o nome do repositório
+          OWNER=${{ github.repository_owner }}
+          REPO=$(echo ${{ github.repository }} | cut -d'/' -f2)
+          URL="https://$OWNER.github.io/$REPO/manifest.json"
+
+          echo "Gerando APK para: $URL"
+
+          # Cria o arquivo de configuração do Android (TWA)
+          echo "{
+            \"packageId\": \"io.github.$OWNER.$REPO\",
+            \"host\": \"$OWNER.github.io\",
+            \"name\": \"LumePDF\",
+            \"launcherName\": \"LumePDF\",
+            \"display\": \"standalone\",
+            \"themeColor\": \"#4f46e5\",
+            \"navigationColor\": \"#000000\",
+            \"backgroundColor\": \"#eef0f4\",
+            \"startUrl\": \"/$REPO/\",
+            \"iconUrl\": \"https://$OWNER.github.io/$REPO/icon-512.png\",
+            \"maskableIconUrl\": \"https://$OWNER.github.io/$REPO/icon-512.png\",
+            \"webManifestUrl\": \"$URL\",
+            \"appVersionName\": \"1.0.0\",
+            \"appVersionCode\": 1
+          }" > twa-manifest.json
+
+          # Compila o APK
+          bubblewrap build --skipPwaValidation
+
+      - name: Fazer upload do APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: lume-pdf-apk
+          path: "*.apk"
