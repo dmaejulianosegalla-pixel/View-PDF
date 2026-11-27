@@ -76,8 +76,13 @@ jobs:
           }
           EOF
 
-          # A MÁGICA AQUI: Responde "n" e aperta Enter, depois responde o caminho do Java e aperta Enter
-          printf "n\n$JAVA_HOME\n" | bubblewrap build --skipPwaValidation
+          # A MÁGICA AQUI: Envia todas as respostas de uma vez (Não, Caminho do Java, Senha, Senha)
+          bubblewrap build --skipPwaValidation <<EOF
+          n
+          $JAVA_HOME
+          android
+          android
+          EOF
 
       - name: Fazer upload do APK
         uses: actions/upload-artifact@v4
