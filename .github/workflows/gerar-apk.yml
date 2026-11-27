@@ -25,9 +25,15 @@ jobs:
           java-version: '17'
 
       - name: Configurar Android SDK
-        uses: android-actions/setup-android@v4
+        uses: android-actions/setup-android@v4.0.4
         with:
-          packages: 'platform-tools,build-tools;34.0.0'
+          # Não especificamos 'packages' para evitar o erro do pacote 'tools'
+          # A action v4.0.4 já instala o essencial (platform-tools, cmdline-tools)
+          packages: ''
+
+      - name: Instalar Build-Tools e Platform-Tools manualmente (Garantia)
+        run: |
+          yes | sdkmanager "platform-tools" "build-tools;34.0.0"
 
       - name: Instalar Bubblewrap
         run: npm install -g @bubblewrap/cli
