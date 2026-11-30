@@ -31,44 +31,67 @@ jobs:
           cp manifest.json www/ || true
           cp *.png www/ || true
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/app
           npx cap init "LumePDF" "com.lumepdf.app" --web-dir=www
           npx cap add android
+
+      - name: Injetar Permissoes de PDF no AndroidManifest
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = "android/app/src/main/AndroidManifest.xml";
+            let manifest = fs.readFileSync(path, "utf8");
+            
+            // 1. Adiciona a tag <queries> (Obrigatório para Android 11+)
+            if (!manifest.includes("<queries>")) {
+                manifest = manifest.replace("</manifest>", `    <queries>
+                    <intent>
+                        <action android:name="android.intent.action.VIEW" />
+                        <data android:mimeType="application/pdf" />
+                    </intent>
+                </queries>\n</manifest>`);
+            }
+
+            // 2. Adiciona os filtros de intenção (Abrir com e Compartilhar via WhatsApp)
+            const intentFilters = `
+                <!-- Abrir a partir de gerenciadores de arquivos -->
+                <intent-filter>
+                    <action android:name="android.intent.action.VIEW" />
+                    <category android:name="android.intent.category.DEFAULT" />
+                    <category android:name="android.intent.category.BROWSABLE" />
+                    <data android:scheme="content" />
+                    <data android:scheme="file" />
+                    <data android:mimeType="application/pdf" />
+                </intent-filter>
+                <!-- Compartilhar via WhatsApp / Telegram -->
+                <intent-filter>
+                    <action android:name="android.intent.action.SEND" />
+                    <category android:name="android.intent.category.DEFAULT" />
+                    <data android:mimeType="application/pdf" />
+                </intent-filter>
+            `;
+            
+            // Injeta antes do fechamento da activity
+            manifest = manifest.replace(/<\/activity>/, intentFilters + "\n        </activity>");
+            
+            fs.writeFileSync(path, manifest);
+          '
 
       - name: Inserir Icones Personalizados no Android
         run: |
           if [ -f icon-512.png ]; then
-            mkdir -p android/app/src/main/res/mipmap-hdpi
-            mkdir -p android/app/src/main/res/mipmap-mdpi
-            mkdir -p android/app/src/main/res/mipmap-xhdpi
-            mkdir -p android/app/src/main/res/mipmap-xxhdpi
-            mkdir -p android/app/src/main/res/mipmap-xxxhdpi
-            
-            cp icon-512.png android/app/src/main/res/mipmap-hdpi/ic_launcher.png
-            cp icon-512.png android/app/src/main/res/mipmap-mdpi/ic_launcher.png
-            cp icon-512.png android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
-            cp icon-512.png android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
-            cp icon-512.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-
-            cp icon-512.png android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png
-            cp icon-512.png android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png
-            cp icon-512.png android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png
-            cp icon-512.png android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png
-            cp icon-512.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png
-            
-            cp icon-512.png android/app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png
-            cp icon-512.png android/app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png
-            cp icon-512.png android/app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png
-            cp icon-512.png android/app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png
-            cp icon-512.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png
+            mkdir -p android/app/src/main/res/mipmap-{hdpi,mdpi,xhdpi,xxhdpi,xxxhdpi}
+            for dir in android/app/src/main/res/mipmap-*; do
+              cp icon-512.png $dir/ic_launcher.png
+              cp icon-512.png $dir/ic_launcher_round.png
+              cp icon-512.png $dir/ic_launcher_foreground.png
+            done
           fi
 
       - name: Ajustar SDK 35 e Conflitos do Kotlin
         run: |
-          # Forcar compileSdk 35, targetSdk 35, minSdk 23 
           echo "android { compileSdk 35; defaultConfig { targetSdk 35; minSdk 23; } }" >> android/app/build.gradle
           
-          # Inserir resolucao de conflitos de dependencias kotlin no projeto raiz do android
           cat << 'EOF' >> android/build.gradle
           subprojects {
               project.configurations.all {
