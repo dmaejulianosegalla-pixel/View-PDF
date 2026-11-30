@@ -258,12 +258,13 @@
   let currentPinchScale = 1;
 
   const canvas = $('pdf-canvas');
-  const ctx = canvas.getContext('2d', { alpha: false });
+  // CORREÇÃO DO FUNDO PRETO: alpha: true deixa o canvas transparente quando limpo, mostrando o fundo branco da folha
+  const ctx = canvas.getContext('2d', { alpha: true }); 
   const viewer = $('viewer');
   
-  // Double Buffer (evita piscar a tela)
+  // Double Buffer (Renderiza em background e passa para a tela quando terminar)
   const bufferCanvas = document.createElement('canvas');
-  const bufferCtx = bufferCanvas.getContext('2d', { alpha: false });
+  const bufferCtx = bufferCanvas.getContext('2d', { alpha: true });
 
   // Tema
   const savedTheme = localStorage.getItem('lumepdf:theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -306,7 +307,9 @@
     $('btn-fit').textContent = state.fit === 'width' ? 'Largura' : 'Página';
   }
 
-  // Renderização com Buffer Duplo (Smooth Zoom)
+  // ==========================================
+  // RENDERIZAÇÃO (Smooth Zoom e Sem Piscar)
+  // ==========================================
   async function render() {
     if (!state.pdf) return;
     const token = ++renderToken;
@@ -331,13 +334,9 @@
     const viewport = page.getViewport({ scale, rotation: rot });
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
+    // 1. RENDERIZA NO BUFFER ESCONDIDO
     bufferCanvas.width = Math.max(1, Math.floor(viewport.width * dpr));
     bufferCanvas.height = Math.max(1, Math.floor(viewport.height * dpr));
-    canvas.width = bufferCanvas.width;
-    canvas.height = bufferCanvas.height;
-    
-    canvas.style.width = `${Math.floor(viewport.width)}px`;
-    canvas.style.height = `${Math.floor(viewport.height)}px`;
 
     const task = page.render({
       canvasContext: bufferCtx,
@@ -350,8 +349,21 @@
     if (token !== renderToken) return;
     activeRenderTask = null;
 
-    // Transfere do buffer para a tela visível (evita piscar)
-    ctx.drawImage(bufferCanvas, 0, 0);
+    // 2. ATUALIZA O CANVAS VISÍVEL SÓ QUANDO O DESENHO ESTIVER PRONTO
+    canvas.width = bufferCanvas.width;
+    canvas.height = bufferCanvas.height;
+    canvas.style.width = `${Math.floor(viewport.width)}px`;
+    canvas.style.height = `${Math.floor(viewport.height)}px`;
+
+    // 3. FORÇA O ANDROID A ATUALIZAR A TELA E REMOVE O ZOOM TEMPORÁRIO
+    requestAnimationFrame(() => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bufferCanvas, 0, 0);
+      
+      // Remove a escala do gesto de pinça para a folha assumir o tamanho real
+      $('page-wrapper').style.transform = '';
+      viewer.classList.remove('pinching');
+    });
 
     $('zoom-label').textContent = `${Math.round(scale * 100)}%`;
     updatePageUI();
@@ -418,7 +430,7 @@
   }
 
   // ==========================================
-  // PINCH TO ZOOM E ROLAGEM SUAVE (2 DEDOS)
+  // PINCH TO ZOOM (FLUIDO E SEM PISCAR)
   // ==========================================
   viewer.addEventListener('touchstart', (e) => {
     if (!state.pdf) return;
@@ -428,7 +440,7 @@
       pinchStartDist = Math.hypot(e.touches[0].pageX - e.touches[1].pageX, e.touches[0].pageY - e.touches[1].pageY);
       pinchStartZoom = state.zoom;
       currentPinchScale = 1;
-      e.preventDefault(); // Impede o zoom do WebView do Android
+      e.preventDefault(); 
     }
   }, { passive: false });
 
@@ -441,7 +453,7 @@
       newZoom = Math.min(Math.max(newZoom, 0.15), 8);
       
       currentPinchScale = newZoom / state.zoom;
-      // Aplica a escala via CSS (acelerado por hardware, super fluido)
+      // Aceleração via CSS deixa o movimento suave sem travar a tela
       $('page-wrapper').style.transform = `scale(${currentPinchScale})`;
     }
   }, { passive: false });
@@ -449,13 +461,14 @@
   viewer.addEventListener('touchend', (e) => {
     if (isPinching && e.touches.length < 2) {
       isPinching = false;
-      viewer.classList.remove('pinching');
-      $('page-wrapper').style.transform = '';
       
-      // Ao soltar os dedos, renderiza na qualidade máxima no novo zoom
       if (currentPinchScale !== 1) {
         state.zoom = Math.min(Math.max(state.zoom * currentPinchScale, 0.15), 8);
-        render();
+        // O render() vai desenhar em alta qualidade e depois remover a escala
+        render(); 
+      } else {
+        $('page-wrapper').style.transform = '';
+        viewer.classList.remove('pinching');
       }
       currentPinchScale = 1;
     }
@@ -474,7 +487,6 @@
     const dx = e.changedTouches[0].clientX - touchStartX;
     const dy = e.changedTouches[0].clientY - touchStartY;
     
-    // Se o movimento horizontal for maior que o vertical e passar de 70px, vira a página
     if (Math.abs(dx) > 70 && Math.abs(dy) < Math.abs(dx) * 0.7) {
       if (dx < 0) setPage(state.page + 1);
       else setPage(state.page - 1);
@@ -487,40 +499,25 @@
   async function handleExternalFile(url) {
     try {
       toast('Abrindo arquivo do Android...');
-      
-      // O Capacitor converte o caminho protegido (content://) do WhatsApp para um link legível
       let fetchUrl = url;
       if (window.Capacitor && window.Capacitor.convertFileSrc) {
         fetchUrl = window.Capacitor.convertFileSrc(url);
       }
-
       const response = await fetch(fetchUrl);
       const blob = await response.blob();
-      
-      // Cria um arquivo fictício para reaproveitar a função openFile
       const file = new File([blob], "Documento_Externo.pdf", { type: "application/pdf" });
       openFile(file);
-      
     } catch (err) {
       console.error("Erro ao ler arquivo externo:", err);
-      toast('Não foi possível abrir o PDF. Tente salvar no celular primeiro.');
+      toast('Não foi possível abrir o PDF.');
     }
   }
 
-  // Inicializa o listener do Capacitor
   setTimeout(() => {
     if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
       const App = window.Capacitor.Plugins.App;
-      
-      // Se o app já estiver aberto e você clicar em um PDF
-      App.addListener('appUrlOpen', (data) => {
-        if (data.url) handleExternalFile(data.url);
-      });
-
-      // Se você clicar no PDF e o app abrir do zero
-      App.getLaunchUrl().then(result => {
-        if (result && result.url) handleExternalFile(result.url);
-      });
+      App.addListener('appUrlOpen', (data) => { if (data.url) handleExternalFile(data.url); });
+      App.getLaunchUrl().then(result => { if (result && result.url) handleExternalFile(result.url); });
     }
   }, 500);
 
