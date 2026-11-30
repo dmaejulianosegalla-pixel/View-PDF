@@ -42,7 +42,7 @@ jobs:
             const path = "android/app/src/main/AndroidManifest.xml";
             let manifest = fs.readFileSync(path, "utf8");
             
-            // 1. Adiciona a tag <queries> (Obrigatório para Android 11+)
+            // Adiciona a tag <queries> (Obrigatório para Android 11+)
             if (!manifest.includes("<queries>")) {
                 manifest = manifest.replace("</manifest>", `    <queries>
                     <intent>
@@ -52,7 +52,7 @@ jobs:
                 </queries>\n</manifest>`);
             }
 
-            // 2. Adiciona os filtros de intenção (Abrir com e Compartilhar via WhatsApp)
+            // Adiciona os filtros de intenção (Abrir com e Compartilhar via WhatsApp)
             const intentFilters = `
                 <!-- Abrir a partir de gerenciadores de arquivos -->
                 <intent-filter>
@@ -71,21 +71,41 @@ jobs:
                 </intent-filter>
             `;
             
-            // Injeta antes do fechamento da activity
             manifest = manifest.replace(/<\/activity>/, intentFilters + "\n        </activity>");
-            
             fs.writeFileSync(path, manifest);
           '
 
-      - name: Inserir Icones Personalizados no Android
+      - name: Inserir Icones (Corrigido para evitar Duplicate resources)
         run: |
           if [ -f icon-512.png ]; then
-            mkdir -p android/app/src/main/res/mipmap-{hdpi,mdpi,xhdpi,xxhdpi,xxxhdpi}
-            for dir in android/app/src/main/res/mipmap-*; do
-              cp icon-512.png $dir/ic_launcher.png
-              cp icon-512.png $dir/ic_launcher_round.png
-              cp icon-512.png $dir/ic_launcher_foreground.png
-            done
+            # Deleta os ícones padrão XML que o Capacitor cria para evitar conflito
+            rm -rf android/app/src/main/res/mipmap-anydpi-v26
+            
+            # Cria as pastas
+            mkdir -p android/app/src/main/res/mipmap-hdpi
+            mkdir -p android/app/src/main/res/mipmap-mdpi
+            mkdir -p android/app/src/main/res/mipmap-xhdpi
+            mkdir -p android/app/src/main/res/mipmap-xxhdpi
+            mkdir -p android/app/src/main/res/mipmap-xxxhdpi
+            
+            # Copia explicitamente para cada pasta
+            cp icon-512.png android/app/src/main/res/mipmap-hdpi/ic_launcher.png
+            cp icon-512.png android/app/src/main/res/mipmap-mdpi/ic_launcher.png
+            cp icon-512.png android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
+            cp icon-512.png android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+            cp icon-512.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+
+            cp icon-512.png android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png
+            cp icon-512.png android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png
+            cp icon-512.png android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png
+            cp icon-512.png android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png
+            cp icon-512.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png
+            
+            cp icon-512.png android/app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png
+            cp icon-512.png android/app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png
+            cp icon-512.png android/app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png
+            cp icon-512.png android/app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png
+            cp icon-512.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png
           fi
 
       - name: Ajustar SDK 35 e Conflitos do Kotlin
