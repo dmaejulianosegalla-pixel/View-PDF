@@ -30,11 +30,7 @@
     --border: #e3e6ec;
     --accent: #4f46e5;
     --accent-soft: rgba(79, 70, 229, .12);
-    --success: #16a34a;
-    --danger: #dc2626;
     --shadow: 0 10px 30px rgba(16,24,40,.12), 0 2px 8px rgba(16,24,40,.06);
-    --hl: rgba(250, 204, 21, .45);
-    --hl-active: rgba(249, 145, 22, .75);
     color-scheme: light;
   }
 
@@ -48,8 +44,6 @@
     --accent: #7c7bff;
     --accent-soft: rgba(124, 123, 255, .16);
     --shadow: 0 12px 36px rgba(0,0,0,.55), 0 2px 10px rgba(0,0,0,.35);
-    --hl: rgba(250, 204, 21, .32);
-    --hl-active: rgba(249, 145, 22, .6);
     color-scheme: dark;
   }
 
@@ -93,7 +87,7 @@
     padding: 20px 20px 100px;
     overscroll-behavior: contain;
     scrollbar-width: thin;
-    touch-action: pan-x pan-y; /* Importante para o zoom de pinça funcionar */
+    touch-action: pan-x pan-y; 
   }
   .viewer::-webkit-scrollbar { width: 10px; height: 10px; }
   .viewer::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 40%, transparent); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
@@ -103,14 +97,12 @@
     border-radius: 3px; box-shadow: var(--shadow); overflow: hidden; line-height: 0;
     transition: transform 0.1s ease-out;
     transform-origin: center center;
+    /* ACELERAÇÃO DE HARDWARE PARA O ZOOM NÃO TRAVAR */
+    will-change: transform; 
+    transform: translateZ(0); 
   }
-  .pinching .page-wrapper { transition: none; } /* Tira a animação enquanto os dedos estão na tela */
+  .pinching .page-wrapper { transition: none; }
   #pdf-canvas { display: block; }
-
-  .highlights { position: absolute; inset: 0; pointer-events: none; }
-  .hl { position: absolute; background: var(--hl); border-radius: 2px; mix-blend-mode: multiply; }
-  [data-theme="dark"] .hl { mix-blend-mode: normal; }
-  .hl-active { background: var(--hl-active); }
 
   /* Estado vazio */
   .empty {
@@ -125,7 +117,6 @@
   .btn-primary { display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 600; font-size: 14.5px; box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 40%, transparent); transition: transform .15s ease, filter .15s ease; }
   .btn-primary:hover { filter: brightness(1.07); }
   .btn-primary:active { transform: scale(.97); }
-  .hint { font-size: 12.5px; color: var(--muted); opacity: .85; }
 
   /* Toolbar */
   .toolbar {
@@ -153,8 +144,6 @@
   .spinner-ring { width: 38px; height: 38px; border-radius: 50%; border: 3px solid var(--accent-soft); border-top-color: var(--accent); animation: spin .7s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .spinner-text { font-size: 13px; color: var(--muted); font-weight: 500; }
-  .spinner-bar { width: 100%; height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
-  .spinner-fill { height: 100%; width: 0%; background: var(--accent); transition: width .25s ease; border-radius: 999px; }
 
   @media (max-width: 640px) {
     .topbar { height: 52px; padding: 0 6px 0 10px; }
@@ -179,12 +168,9 @@
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
   <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></symbol>
-  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
   <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
-  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
-  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol>
   <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
 </svg>
 
@@ -208,7 +194,6 @@
     </div>
     <div class="page-wrapper" id="page-wrapper" hidden>
       <canvas id="pdf-canvas"></canvas>
-      <div class="highlights" id="highlights"></div>
     </div>
   </main>
 
@@ -233,7 +218,6 @@
     <div class="spinner-box">
       <div class="spinner-ring"></div>
       <div class="spinner-text" id="spinner-text">Carregando…</div>
-      <div class="spinner-bar"><div class="spinner-fill" id="spinner-fill"></div></div>
     </div>
   </div>
 </div>
@@ -258,11 +242,11 @@
   let currentPinchScale = 1;
 
   const canvas = $('pdf-canvas');
-  // CORREÇÃO DO FUNDO PRETO: alpha: true deixa o canvas transparente quando limpo, mostrando o fundo branco da folha
-  const ctx = canvas.getContext('2d', { alpha: true }); 
+  // Alpha true para evitar fundo preto nativo ao redimensionar
+  const ctx = canvas.getContext('2d', { alpha: true });
   const viewer = $('viewer');
   
-  // Double Buffer (Renderiza em background e passa para a tela quando terminar)
+  // Buffer oculto (Double Buffer)
   const bufferCanvas = document.createElement('canvas');
   const bufferCtx = bufferCanvas.getContext('2d', { alpha: true });
 
@@ -284,11 +268,9 @@
     setTimeout(() => el.classList.remove('show'), 3000);
   }
 
-  function showSpinner(on, text, pct) {
+  function showSpinner(on, text) {
     $('spinner').hidden = !on;
     if (on && text) $('spinner-text').textContent = text;
-    if (on && pct !== undefined) $('spinner-fill').style.width = `${Math.min(100, pct)}%`;
-    else $('spinner-fill').style.width = '0%';
   }
 
   function updatePageUI() {
@@ -308,7 +290,7 @@
   }
 
   // ==========================================
-  // RENDERIZAÇÃO (Smooth Zoom e Sem Piscar)
+  // RENDERIZAÇÃO REFORÇADA (Anti Tela Branca)
   // ==========================================
   async function render() {
     if (!state.pdf) return;
@@ -334,9 +316,13 @@
     const viewport = page.getViewport({ scale, rotation: rot });
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    // 1. RENDERIZA NO BUFFER ESCONDIDO
     bufferCanvas.width = Math.max(1, Math.floor(viewport.width * dpr));
     bufferCanvas.height = Math.max(1, Math.floor(viewport.height * dpr));
+
+    // Se demorar mais de 300ms para renderizar (arquivo grande), mostra a tela de carregando
+    let spinnerTimeout = setTimeout(() => {
+      if (token === renderToken) showSpinner(true, 'Renderizando página...');
+    }, 300);
 
     const task = page.render({
       canvasContext: bufferCtx,
@@ -345,24 +331,33 @@
     });
     activeRenderTask = task;
 
-    try { await task.promise; } catch (err) { return; }
+    try { await task.promise; } catch (err) { clearTimeout(spinnerTimeout); return; }
+    clearTimeout(spinnerTimeout);
+    
     if (token !== renderToken) return;
     activeRenderTask = null;
 
-    // 2. ATUALIZA O CANVAS VISÍVEL SÓ QUANDO O DESENHO ESTIVER PRONTO
+    // Passa o buffer para o canvas visível
     canvas.width = bufferCanvas.width;
     canvas.height = bufferCanvas.height;
     canvas.style.width = `${Math.floor(viewport.width)}px`;
     canvas.style.height = `${Math.floor(viewport.height)}px`;
 
-    // 3. FORÇA O ANDROID A ATUALIZAR A TELA E REMOVE O ZOOM TEMPORÁRIO
+    // TRUQUE PARA O ANDROID NÃO TRAVAR NA TELA BRANCA:
+    // Desenha em 2 frames seguidos para forçar a placa de vídeo a atualizar
     requestAnimationFrame(() => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(bufferCanvas, 0, 0);
       
-      // Remove a escala do gesto de pinça para a folha assumir o tamanho real
-      $('page-wrapper').style.transform = '';
-      viewer.classList.remove('pinching');
+      requestAnimationFrame(() => {
+        $('page-wrapper').style.transform = '';
+        viewer.classList.remove('pinching');
+        showSpinner(false);
+        
+        // Força repintura profunda
+        $('page-wrapper').style.opacity = '0.99';
+        setTimeout(() => { $('page-wrapper').style.opacity = '1'; }, 15);
+      });
     });
 
     $('zoom-label').textContent = `${Math.round(scale * 100)}%`;
@@ -404,7 +399,7 @@
     if (!file.type.includes('pdf') && !file.name.endsWith('.pdf')) {
       toast('Selecione um arquivo PDF.'); return;
     }
-    showSpinner(true, 'Carregando...', 10);
+    showSpinner(true, 'Carregando...');
     try {
       const buffer = await file.arrayBuffer();
       const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
@@ -430,7 +425,7 @@
   }
 
   // ==========================================
-  // PINCH TO ZOOM (FLUIDO E SEM PISCAR)
+  // PINCH TO ZOOM (Com Aceleração de Hardware)
   // ==========================================
   viewer.addEventListener('touchstart', (e) => {
     if (!state.pdf) return;
@@ -453,8 +448,9 @@
       newZoom = Math.min(Math.max(newZoom, 0.15), 8);
       
       currentPinchScale = newZoom / state.zoom;
-      // Aceleração via CSS deixa o movimento suave sem travar a tela
-      $('page-wrapper').style.transform = `scale(${currentPinchScale})`;
+      
+      // O segredo da fluidez está no translateZ(0) somado ao scale
+      $('page-wrapper').style.transform = `translateZ(0) scale(${currentPinchScale})`;
     }
   }, { passive: false });
 
@@ -464,7 +460,6 @@
       
       if (currentPinchScale !== 1) {
         state.zoom = Math.min(Math.max(state.zoom * currentPinchScale, 0.15), 8);
-        // O render() vai desenhar em alta qualidade e depois remover a escala
         render(); 
       } else {
         $('page-wrapper').style.transform = '';
@@ -474,7 +469,7 @@
     }
   });
 
-  // Swipe para mudar de página (1 dedo)
+  // Swipe para mudar de página
   let touchStartX = 0, touchStartY = 0;
   viewer.addEventListener('touchstart', (e) => {
     if (e.touches.length !== 1) return;
@@ -486,7 +481,6 @@
     if (!state.pdf || isPinching || e.changedTouches.length !== 1) return;
     const dx = e.changedTouches[0].clientX - touchStartX;
     const dy = e.changedTouches[0].clientY - touchStartY;
-    
     if (Math.abs(dx) > 70 && Math.abs(dy) < Math.abs(dx) * 0.7) {
       if (dx < 0) setPage(state.page + 1);
       else setPage(state.page - 1);
@@ -498,7 +492,7 @@
   // ==========================================
   async function handleExternalFile(url) {
     try {
-      toast('Abrindo arquivo do Android...');
+      toast('Abrindo arquivo...');
       let fetchUrl = url;
       if (window.Capacitor && window.Capacitor.convertFileSrc) {
         fetchUrl = window.Capacitor.convertFileSrc(url);
@@ -508,16 +502,40 @@
       const file = new File([blob], "Documento_Externo.pdf", { type: "application/pdf" });
       openFile(file);
     } catch (err) {
-      console.error("Erro ao ler arquivo externo:", err);
+      console.error("Erro:", err);
       toast('Não foi possível abrir o PDF.');
     }
   }
 
+  // ==========================================
+  // CONFIGURAÇÃO DO CAPACITOR (Back Button)
+  // ==========================================
   setTimeout(() => {
     if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
       const App = window.Capacitor.Plugins.App;
+      
+      // Abrir arquivos
       App.addListener('appUrlOpen', (data) => { if (data.url) handleExternalFile(data.url); });
       App.getLaunchUrl().then(result => { if (result && result.url) handleExternalFile(result.url); });
+
+      // Botão Voltar do Android
+      App.addListener('backButton', () => {
+        if (state.pdf) {
+          // Se tem PDF aberto, fecha o PDF e vai para a tela inicial
+          state.pdf = null;
+          state.numPages = 0;
+          $('page-wrapper').hidden = true;
+          $('empty-state').hidden = false;
+          $('doc-title').textContent = 'Nenhum documento aberto';
+          updatePageUI();
+          toast('Documento fechado.');
+        } else {
+          // Se está na tela inicial, pergunta se quer sair do app
+          if (confirm('Deseja sair do LumePDF?')) {
+            App.exitApp();
+          }
+        }
+      });
     }
   }, 500);
 
