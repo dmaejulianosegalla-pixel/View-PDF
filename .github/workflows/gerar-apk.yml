@@ -100,28 +100,15 @@ jobs:
             cp icon-512.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png
           fi
 
-      - name: Ajustar SDK, Repositorios Google e Conflitos
+      - name: Ajustar SDK e Conflitos do Kotlin
         run: |
-          echo "android { compileSdk 35; defaultConfig { targetSdk 34; minSdk 23; } }" >> android/app/build.gradle
+          # MUDANÇA AQUI: Altera o arquivo variables.gradle do Capacitor
+          sed -i "s/compileSdkVersion = .*/compileSdkVersion = 35/" android/variables.gradle
+          sed -i "s/targetSdkVersion = .*/targetSdkVersion = 34/" android/variables.gradle
+          sed -i "s/minSdkVersion = .*/minSdkVersion = 23/" android/variables.gradle
           
-          # FORÇA O GRADLE A USAR O REPOSITÓRIO DO GOOGLE PRIMEIRO (EVITA O ERRO 429)
-          cat << 'EOF' > android/build.gradle
-          buildscript {
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-              dependencies {
-                  classpath 'com.android.tools.build:gradle:8.7.2'
-                  classpath 'com.google.gms:google-services:4.4.2'
-              }
-          }
-          allprojects {
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
+          # Apenas adiciona a resolução do Kotlin, sem sobrescrever o arquivo todo
+          cat << 'EOF' >> android/build.gradle
           subprojects {
               project.configurations.all {
                   resolutionStrategy.eachDependency { details ->
@@ -133,10 +120,10 @@ jobs:
           }
           EOF
 
-      - name: Compilar o APK (Com espera tática para o Maven)
+      - name: Compilar o APK (Com espera para evitar limite do Maven)
         run: |
-          # Espera 60 segundos para o bloqueio 429 do Maven expirar
-          echo "Aguardando 60 segundos para evitar bloqueio do Maven Central (Erro 429)..."
+          # Espera 60 segundos para garantir que o Maven Central libere a conexão
+          echo "Aguardando 60 segundos para evitar bloqueio (Erro 429)..."
           sleep 60
           
           cd android
