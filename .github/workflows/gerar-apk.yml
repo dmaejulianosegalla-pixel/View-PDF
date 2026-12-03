@@ -18,11 +18,12 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Configurar Java JDK 17
+      # AQUI: Voltamos para o Java 21
+      - name: Configurar Java JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
       - name: Preparar pasta web e Capacitor
         run: |
@@ -102,7 +103,7 @@ jobs:
 
       - name: Ajustar SDK e Conflitos do Kotlin
         run: |
-          # AQUI ESTÁ A CORREÇÃO: compileSdk 35 para satisfazer as bibliotecas
+          # AQUI: compileSdk 35 combinado com o Java 21 lá em cima
           echo "android { compileSdk 35; defaultConfig { targetSdk 34; minSdk 23; } }" >> android/app/build.gradle
           
           cat << 'EOF' >> android/build.gradle
