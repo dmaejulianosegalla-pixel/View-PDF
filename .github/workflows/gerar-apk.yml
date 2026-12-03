@@ -32,11 +32,18 @@ jobs:
           cp *.png www/ || true
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/app
+          
+      - name: CORRIGIR BUG DO PLUGIN (EDGE_NONE não existe)
+        run: |
+          # Remove o import inválido e substitui a constante por 0
+          sed -i '/import static android.window.BackEvent.EDGE_NONE;/d' node_modules/@capacitor/app/android/src/main/java/com/capacitorjs/plugins/app/AppPlugin.java
+          sed -i 's/EDGE_NONE/0/g' node_modules/@capacitor/app/android/src/main/java/com/capacitorjs/plugins/app/AppPlugin.java
+
+      - name: Adicionar Android e Injetar Permissoes
+        run: |
           npx cap init "LumePDF" "com.lumepdf.app" --web-dir=www
           npx cap add android
 
-      - name: Injetar Permissoes de PDF no AndroidManifest
-        run: |
           node -e '
             const fs = require("fs");
             const path = "android/app/src/main/AndroidManifest.xml";
@@ -86,13 +93,11 @@ jobs:
             cp icon-512.png android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
             cp icon-512.png android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
             cp icon-512.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-
             cp icon-512.png android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png
             cp icon-512.png android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png
             cp icon-512.png android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png
             cp icon-512.png android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png
             cp icon-512.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png
-            
             cp icon-512.png android/app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png
             cp icon-512.png android/app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png
             cp icon-512.png android/app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png
@@ -102,12 +107,10 @@ jobs:
 
       - name: Ajustar SDK e Conflitos do Kotlin
         run: |
-          # MUDANÇA AQUI: Altera o arquivo variables.gradle do Capacitor
           sed -i "s/compileSdkVersion = .*/compileSdkVersion = 35/" android/variables.gradle
           sed -i "s/targetSdkVersion = .*/targetSdkVersion = 34/" android/variables.gradle
           sed -i "s/minSdkVersion = .*/minSdkVersion = 23/" android/variables.gradle
           
-          # Apenas adiciona a resolução do Kotlin, sem sobrescrever o arquivo todo
           cat << 'EOF' >> android/build.gradle
           subprojects {
               project.configurations.all {
@@ -120,11 +123,10 @@ jobs:
           }
           EOF
 
-      - name: Compilar o APK (Com espera para evitar limite do Maven)
+      - name: Compilar o APK
         run: |
-          # Espera 60 segundos para garantir que o Maven Central libere a conexão
-          echo "Aguardando 60 segundos para evitar bloqueio (Erro 429)..."
-          sleep 60
+          echo "Aguardando 30 segundos para evitar bloqueio (Erro 429)..."
+          sleep 30
           
           cd android
           chmod +x gradlew
