@@ -88,8 +88,6 @@
     overscroll-behavior: contain;
     scrollbar-width: thin;
     touch-action: pan-x pan-y;
-    /* Scroll Snap opcional para encaixar as páginas de forma suave */
-    scroll-snap-type: y proximity;
   }
   .viewer::-webkit-scrollbar { width: 10px; height: 10px; }
   .viewer::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 40%, transparent); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
@@ -106,8 +104,6 @@
   .page-wrapper {
     position: relative; flex: none; background: #fff;
     border-radius: 3px; box-shadow: var(--shadow); overflow: hidden; line-height: 0;
-    /* Garante que a página inteira "encaixe" na tela */
-    scroll-snap-align: center;
   }
   .page-wrapper canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
 
@@ -200,7 +196,6 @@
       <button class="btn-primary" id="btn-open-empty"><svg class="icon"><use href="#i-open"/></svg> Abrir PDF</button>
     </div>
     
-    <!-- Container de múltiplas páginas -->
     <div class="pages-container" id="pages-container" hidden></div>
   </main>
 
@@ -249,7 +244,6 @@
   let pinchStartZoom = 1;
   let currentPinchScale = 1;
 
-  // Variáveis para o Swipe Vertical de páginas
   let touchStartY = 0;
   let touchStartTime = 0;
   let pageAtTouchStart = 1;
@@ -261,7 +255,6 @@
   const bufferCtx = bufferCanvas.getContext('2d', { alpha: true });
   const renderedPages = new Set();
 
-  // Tema
   const savedTheme = localStorage.getItem('lumepdf:theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   applyTheme(savedTheme);
 
@@ -300,16 +293,11 @@
     $('btn-fit').textContent = state.fit === 'width' ? 'Largura' : 'Página';
   }
 
-  // ==========================================
-  // RENDERIZAÇÃO COM LAZY LOADING
-  // ==========================================
   async function renderPage(pageNum) {
     if (!state.pdf || renderedPages.has(pageNum)) return;
     
     const wrapper = document.querySelector(`.page-wrapper[data-page="${pageNum}"]`);
     if (!wrapper) return;
-
-    const token = ++renderToken;
 
     let page;
     try { page = await state.pdf.getPage(pageNum); } catch (err) { return; }
@@ -327,21 +315,9 @@
       dpr = MAX_CANVAS_DIM / viewport.width;
     }
 
-    let canvas = wrapper.querySelector('canvas');
-    if (!canvas) {
-      canvas = document.createElement('canvas');
-      wrapper.appendChild(canvas);
-    }
-    const ctx = canvas.getContext('2d', { alpha: true });
-
+    // Renderiza no buffer invisível
     bufferCanvas.width = Math.max(1, Math.floor(viewport.width * dpr));
     bufferCanvas.height = Math.max(1, Math.floor(viewport.height * dpr));
-
-    wrapper.style.width = `${Math.floor(viewport.width)}px`;
-    wrapper.style.height = `${Math.floor(viewport.height)}px`;
-
-    canvas.width = bufferCanvas.width;
-    canvas.height = bufferCanvas.height;
 
     const task = page.render({
       canvasContext: bufferCtx,
@@ -351,31 +327,41 @@
 
     try { await task.promise; } catch (err) { return; }
 
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(bufferCanvas, 0, 0);
+    // Cria um novo canvas invisível e desenha o resultado nele
+    const newCanvas = document.createElement('canvas');
+    newCanvas.width = bufferCanvas.width;
+    newCanvas.height = bufferCanvas.height;
+    newCanvas.style.width = '100%';
+    newCanvas.style.height = '100%';
+    newCanvas.getContext('2d').drawImage(bufferCanvas, 0, 0);
+
+    // Atualiza o tamanho da folha branca
+    wrapper.style.width = `${Math.floor(viewport.width)}px`;
+    wrapper.style.height = `${Math.floor(viewport.height)}px`;
+
+    // SÓ AGORA apaga o canvas antigo e coloca o novo (evita a tela branca)
+    const oldCanvas = wrapper.querySelector('canvas');
+    if (oldCanvas) oldCanvas.remove();
+    wrapper.appendChild(newCanvas);
     
     renderedPages.add(pageNum);
   }
 
-  // Observador para saber qual página está na tela
+  // O threshold foi reduzido para 0.1 para funcionar mesmo com zoom alto
   const observer = new IntersectionObserver((entries) => {
     entries.forEach(entry => {
       if (entry.isIntersecting) {
         const pageNum = parseInt(entry.target.dataset.page, 10);
         renderPage(pageNum);
         
-        // Atualiza a página atual se estiver mais de 50% visível
-        if (entry.intersectionRatio > 0.5) {
+        if (entry.intersectionRatio > 0.1 || state.page === 1) {
           state.page = pageNum;
           updatePageUI();
         }
       }
     });
-  }, { root: viewer, rootMargin: '0px', threshold: 0.5 });
+  }, { root: viewer, rootMargin: '100px 0px', threshold: 0.1 });
 
-  // ==========================================
-  // ABRIR PDF
-  // ==========================================
   async function openFile(file) {
     if (!file.type.includes('pdf') && !file.name.endsWith('.pdf')) {
       toast('Selecione um arquivo PDF.'); return;
@@ -423,9 +409,6 @@
     }
   }
 
-  // ==========================================
-  // NAVEGAÇÃO E SCROLL
-  // ==========================================
   function scrollToPage(pageNum) {
     const target = document.querySelector(`.page-wrapper[data-page="${pageNum}"]`);
     if (target) {
@@ -441,20 +424,18 @@
     if (!state.pdf) return;
     state.zoom = Math.min(Math.max(newZoom, ZOOM_MIN), ZOOM_MAX);
     
-    renderedPages.clear();
-    document.querySelectorAll('.page-wrapper canvas').forEach(c => c.remove());
-    
-    // Salva a página atual para não perder a posição
-    const currentPage = state.page;
-    
-    // Re-observa todas as páginas
-    document.querySelectorAll('.page-wrapper').forEach(p => observer.observe(p));
-    
+    renderedPages.clear(); // Limpa o cache para forçar a renderização
     $('zoom-label').textContent = `${Math.round(state.zoom * 100)}%`;
     updatePageUI();
 
-    // Rola de volta para a página que estava
-    setTimeout(() => scrollToPage(currentPage), 50);
+    // Força a renderização imediata da página que está na tela
+    document.querySelectorAll('.page-wrapper').forEach(wrapper => {
+      const rect = wrapper.getBoundingClientRect();
+      // Se estiver perto da tela, renderiza
+      if (rect.top < window.innerHeight + 300 && rect.bottom > -300) {
+        renderPage(parseInt(wrapper.dataset.page));
+      }
+    });
   }
 
   $('btn-zoom-in').addEventListener('click', () => setZoom(state.zoom * 1.2));
@@ -465,14 +446,10 @@
     setZoom(state.zoom); 
   });
 
-  // ==========================================
-  // TOUCH EVENTS: SWIPE VERTICAL E PINCH
-  // ==========================================
   viewer.addEventListener('touchstart', (e) => {
     if (!state.pdf) return;
     
     if (e.touches.length === 2) {
-      // PINCH TO ZOOM
       isPinching = true;
       viewer.classList.add('pinching');
       pinchStartDist = Math.hypot(e.touches[0].pageX - e.touches[1].pageX, e.touches[0].pageY - e.touches[1].pageY);
@@ -480,7 +457,6 @@
       currentPinchScale = 1;
       e.preventDefault();
     } else if (e.touches.length === 1) {
-      // PREPARA PARA O SWIPE VERTICAL
       touchStartY = e.touches[0].clientY;
       touchStartTime = Date.now();
       pageAtTouchStart = state.page;
@@ -502,7 +478,6 @@
 
   viewer.addEventListener('touchend', (e) => {
     if (isPinching && e.touches.length < 2) {
-      // FINALIZA O PINCH
       isPinching = false;
       pagesContainer.style.transform = '';
       viewer.classList.remove('pinching');
@@ -513,25 +488,20 @@
       currentPinchScale = 1;
     } 
     else if (!isPinching && e.changedTouches.length === 1) {
-      // VERIFICA SE FOI UM SWIPE VERTICAL RÁPIDO
       const touchEndY = e.changedTouches[0].clientY;
       const deltaY = touchEndY - touchStartY;
       const timeElapsed = Date.now() - touchStartTime;
 
-      // Se moveu mais de 80px em menos de 300ms, é um swipe
       if (Math.abs(deltaY) > 80 && timeElapsed < 300) {
         if (deltaY < 0 && pageAtTouchStart < state.numPages) {
-          // Swipe para cima -> Próxima página
           scrollToPage(pageAtTouchStart + 1);
         } else if (deltaY > 0 && pageAtTouchStart > 1) {
-          // Swipe para baixo -> Página anterior
           scrollToPage(pageAtTouchStart - 1);
         }
       }
     }
   });
 
-  // Eventos de abrir arquivo
   $('btn-open').addEventListener('click', () => $('file-input').click());
   $('btn-open-empty').addEventListener('click', () => $('file-input').click());
   $('file-input').addEventListener('change', (e) => {
@@ -540,9 +510,6 @@
     e.target.value = '';
   });
 
-  // ==========================================
-  // RECEBER ARQUIVO DO ANDROID E BOTÃO VOLTAR
-  // ==========================================
   async function handleExternalFile(url) {
     try {
       toast('Abrindo arquivo...');
