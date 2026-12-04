@@ -52,11 +52,21 @@ jobs:
           if [ ! -d android ]; then npx cap add android; fi
           npx cap sync android
 
-      - name: Build do APK
+      - name: Preparar Gradle (com cache de dependências)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build do APK (com 4 tentativas)
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          for i in 1 2 3 4; do
+            echo "===== Tentativa $i ====="
+            if ./gradlew assembleDebug; then exit 0; fi
+            echo "Falha na tentativa $i — aguardando 60s..."
+            sleep 60
+          done
+          echo "::error::Build falhou nas 4 tentativas"
+          exit 1
 
       - name: Publicar APK
         uses: actions/upload-artifact@v4
