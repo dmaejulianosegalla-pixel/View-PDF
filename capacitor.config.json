@@ -1,0 +1,6 @@
+{
+  "appId": "app.lumepdf.web",
+  "appName": "LumePDF",
+  "webDir": "www",
+  "server": { "androidScheme": "https" }
+}
