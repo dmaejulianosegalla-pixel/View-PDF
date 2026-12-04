@@ -1,6 +1,16 @@
 {
+  "name": "LumePDF — Visualizador de PDF leve",
+  "short_name": "LumePDF",
+  "description": "Visualizador de PDF leve, rápido e 100% local.",
+  "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone"
-  // ... resto da configuração
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    { "src": "icon-240.png", "sizes": "240x240", "type": "image/png", "purpose": "any" },
+    { "src": "icon-480.png", "sizes": "480x480", "type": "image/png", "purpose": "any maskable" }
+  ]
 }
