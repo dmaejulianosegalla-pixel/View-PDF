@@ -26,18 +26,21 @@ jobs:
       - name: Montar pasta www (só os arquivos do app)
         run: |
           mkdir -p www
-          cp index.html sw.js manifest.json offline.html icon-240.png icon-480.png www/
+          for f in index.html sw.js manifest.json offline.html icon-240.png icon-480.png; do
+            if [ -f "$f" ]; then cp "$f" www/; else echo "::warning::arquivo nao encontrado: $f"; fi
+          done
+          test -f www/index.html || { echo "::error::index.html nao existe!"; exit 1; }
 
       - name: Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      - name: Java (JDK 17)
+      - name: Java (JDK 21)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
 
       - name: Instalar Capacitor
         run: |
