@@ -1,22 +1,18 @@
-name: Deploy LumePDF to GitHub Pages
+name: Deploy GitHub Pages
 
 on:
-  # Executa a cada push na branch principal
   push:
-    branches: ["main"]
-  # Permite executar manualmente pela aba "Actions"
+    branches: [main]
   workflow_dispatch:
 
-# Permissões necessárias para o GITHUB_TOKEN publicar no Pages
 permissions:
   contents: read
   pages: write
   id-token: write
 
-# Garante que apenas um deploy rode por vez, sem cancelar o que já está em andamento
 concurrency:
-  group: "pages"
-  cancel-in-progress: false
+  group: pages
+  cancel-in-progress: true
 
 jobs:
   deploy:
@@ -25,19 +21,17 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout do repositório
+      - name: Baixar código
         uses: actions/checkout@v4
 
-      - name: Configurar GitHub Pages
+      - name: Configurar Pages
         uses: actions/configure-pages@v5
 
-      - name: Empacotar arquivos estáticos
+      - name: Enviar arquivos do site
         uses: actions/upload-pages-artifact@v3
         with:
-          # Como o app é composto só por arquivos estáticos (HTML, JS, PWA),
-          # a raiz do repositório já contém tudo o que precisa ser publicado.
-          path: '.'
+          path: .
 
-      - name: Publicar no GitHub Pages
+      - name: Publicar
         id: deployment
         uses: actions/deploy-pages@v4
