@@ -1,139 +1,62 @@
-name: Gerar APK Android
+name: Gerar APK
 
 on:
-  push:
-    branches: [ main ]
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'sw.js'
+      - 'manifest.json'
+      - 'offline.html'
+      - 'capacitor.config.json'
+      - '.github/workflows/gerar-apk.yml'
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
 
 jobs:
-  build-android:
+  apk:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Baixar codigo do repositorio
+      - name: Baixar código
         uses: actions/checkout@v4
 
-      - name: Configurar Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Configurar Java JDK 21
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '21'
-
-      - name: Preparar pasta web e Capacitor
+      - name: Montar pasta www (só os arquivos do app)
         run: |
           mkdir -p www
-          cp index.html www/
-          cp manifest.json www/ || true
-          cp *.png www/ || true
-          npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/app
-          
-      - name: CORRIGIR BUG DO PLUGIN (EDGE_NONE não existe)
+          cp index.html sw.js manifest.json offline.html icon-240.png icon-480.png www/
+
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Java (JDK 17)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Instalar Capacitor
         run: |
-          # Remove o import inválido e substitui a constante por 0
-          sed -i '/import static android.window.BackEvent.EDGE_NONE;/d' node_modules/@capacitor/app/android/src/main/java/com/capacitorjs/plugins/app/AppPlugin.java
-          sed -i 's/EDGE_NONE/0/g' node_modules/@capacitor/app/android/src/main/java/com/capacitorjs/plugins/app/AppPlugin.java
+          if [ ! -f package.json ]; then npm init -y > /dev/null; fi
+          npm i @capacitor/core @capacitor/cli @capacitor/android
 
-      - name: Adicionar Android e Injetar Permissoes
+      - name: Criar e sincronizar projeto Android
         run: |
-          npx cap init "LumePDF" "com.lumepdf.app" --web-dir=www
-          npx cap add android
+          if [ ! -d android ]; then npx cap add android; fi
+          npx cap sync android
 
-          node -e '
-            const fs = require("fs");
-            const path = "android/app/src/main/AndroidManifest.xml";
-            let manifest = fs.readFileSync(path, "utf8");
-            
-            if (!manifest.includes("<queries>")) {
-                manifest = manifest.replace("</manifest>", `    <queries>
-                    <intent>
-                        <action android:name="android.intent.action.VIEW" />
-                        <data android:mimeType="application/pdf" />
-                    </intent>
-                </queries>\n</manifest>`);
-            }
-
-            const intentFilters = `
-                <intent-filter>
-                    <action android:name="android.intent.action.VIEW" />
-                    <category android:name="android.intent.category.DEFAULT" />
-                    <category android:name="android.intent.category.BROWSABLE" />
-                    <data android:scheme="content" />
-                    <data android:scheme="file" />
-                    <data android:mimeType="application/pdf" />
-                </intent-filter>
-                <intent-filter>
-                    <action android:name="android.intent.action.SEND" />
-                    <category android:name="android.intent.category.DEFAULT" />
-                    <data android:mimeType="application/pdf" />
-                </intent-filter>
-            `;
-            
-            manifest = manifest.replace(/<\/activity>/, intentFilters + "\n        </activity>");
-            fs.writeFileSync(path, manifest);
-          '
-
-      - name: Inserir Icones
+      - name: Build do APK
         run: |
-          if [ -f icon-512.png ]; then
-            rm -rf android/app/src/main/res/mipmap-anydpi-v26
-            mkdir -p android/app/src/main/res/mipmap-hdpi
-            mkdir -p android/app/src/main/res/mipmap-mdpi
-            mkdir -p android/app/src/main/res/mipmap-xhdpi
-            mkdir -p android/app/src/main/res/mipmap-xxhdpi
-            mkdir -p android/app/src/main/res/mipmap-xxxhdpi
-            
-            cp icon-512.png android/app/src/main/res/mipmap-hdpi/ic_launcher.png
-            cp icon-512.png android/app/src/main/res/mipmap-mdpi/ic_launcher.png
-            cp icon-512.png android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
-            cp icon-512.png android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
-            cp icon-512.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-            cp icon-512.png android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png
-            cp icon-512.png android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png
-            cp icon-512.png android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png
-            cp icon-512.png android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png
-            cp icon-512.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png
-            cp icon-512.png android/app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png
-            cp icon-512.png android/app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png
-            cp icon-512.png android/app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png
-            cp icon-512.png android/app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png
-            cp icon-512.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png
-          fi
-
-      - name: Ajustar SDK e Conflitos do Kotlin
-        run: |
-          sed -i "s/compileSdkVersion = .*/compileSdkVersion = 35/" android/variables.gradle
-          sed -i "s/targetSdkVersion = .*/targetSdkVersion = 34/" android/variables.gradle
-          sed -i "s/minSdkVersion = .*/minSdkVersion = 23/" android/variables.gradle
-          
-          cat << 'EOF' >> android/build.gradle
-          subprojects {
-              project.configurations.all {
-                  resolutionStrategy.eachDependency { details ->
-                      if (details.requested.group == 'org.jetbrains.kotlin') {
-                          details.useVersion '1.9.0'
-                      }
-                  }
-              }
-          }
-          EOF
-
-      - name: Compilar o APK
-        run: |
-          echo "Aguardando 30 segundos para evitar bloqueio (Erro 429)..."
-          sleep 30
-          
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Publicar APK para Download
+      - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
-          name: lume-pdf-apk
+          name: LumePDF-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
